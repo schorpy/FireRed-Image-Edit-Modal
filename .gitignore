@@ -1,0 +1,9 @@
+venv/
+.env
+inputs/
+outputs/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+curl.txt

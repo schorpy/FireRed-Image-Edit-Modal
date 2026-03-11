@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LTX-2.3 Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111;
+    --border: #222;
+    --border-active: #444;
+    --text: #e8e8e8;
+    --muted: #555;
+    --accent: #c8f060;
+    --accent-dim: rgba(200, 240, 96, 0.12);
+    --error: #ff5f5f;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'Syne', sans-serif;
+    --radius: 4px;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); }
+
+  .shell {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    grid-template-rows: 52px 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  header {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+  }
+  header .logo { font-family: var(--sans); font-weight: 800; font-size: 17px; letter-spacing: -0.5px; color: var(--accent); }
+  header .sep { color: var(--muted); }
+  header .subtitle { font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  header .endpoint-pill {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 5px 10px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  header .endpoint-pill input {
+    background: none; border: none; outline: none;
+    color: var(--text); font-family: var(--mono); font-size: 11px; width: 260px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background 0.3s; }
+  .dot.ok { background: var(--accent); }
+  .dot.err { background: var(--error); }
+
+  /* ---- sidebar ---- */
+  aside {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .tabs {
+    display: flex; gap: 2px; margin-bottom: 20px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 3px;
+  }
+  .tab-btn {
+    flex: 1; padding: 6px; background: none; border: none; border-radius: 2px;
+    color: var(--muted); font-family: var(--mono); font-size: 11px;
+    letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; transition: all 0.15s;
+  }
+  .tab-btn.active { background: var(--border-active); color: var(--accent); }
+
+  /* ---- form fields ---- */
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+  textarea, input[type=text], input[type=number], select {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: var(--mono);
+    font-size: 12px; padding: 8px 10px; outline: none; transition: border-color 0.15s; -webkit-appearance: none;
+  }
+  textarea:focus, input:focus, select:focus { border-color: var(--border-active); }
+  textarea { resize: vertical; min-height: 72px; line-height: 1.5; }
+  select { cursor: pointer; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .toggle-row span { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .toggle { position: relative; width: 32px; height: 18px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    position: absolute; inset: 0; background: var(--border); border-radius: 9px; cursor: pointer; transition: background 0.2s;
+  }
+  .toggle-track::after {
+    content: ''; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px;
+    background: var(--muted); border-radius: 50%; transition: transform 0.2s, background 0.2s;
+  }
+  .toggle input:checked + .toggle-track { background: var(--accent-dim); border: 1px solid var(--accent); }
+  .toggle input:checked + .toggle-track::after { transform: translateX(14px); background: var(--accent); }
+
+  /* image upload */
+  .drop-zone {
+    border: 1px dashed var(--border); border-radius: var(--radius); padding: 16px;
+    text-align: center; font-size: 11px; color: var(--muted); cursor: pointer;
+    transition: border-color 0.15s, background 0.15s; position: relative; margin-bottom: 14px;
+  }
+  .drop-zone:hover, .drop-zone.drag { border-color: var(--accent); background: var(--accent-dim); }
+  .drop-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .drop-zone .preview { max-width: 100%; max-height: 100px; object-fit: cover; border-radius: 2px; display: block; margin: 0 auto 6px; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+  .btn-run {
+    width: 100%; padding: 11px; background: var(--accent); color: #0a0a0a; border: none;
+    border-radius: var(--radius); font-family: var(--sans); font-weight: 700; font-size: 13px;
+    letter-spacing: 0.04em; cursor: pointer; transition: opacity 0.15s, transform 0.1s; margin-top: 4px;
+  }
+  .btn-run:hover { opacity: 0.9; }
+  .btn-run:active { transform: scale(0.98); }
+  .btn-run:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  /* ---- main panel ---- */
+  main {
+    overflow-y: auto; padding: 24px;
+    display: flex; flex-direction: column; gap: 16px;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+
+  /* ---- main panel tabs ---- */
+  .main-tabs {
+    display: flex; gap: 2px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 3px; flex-shrink: 0;
+  }
+  .main-tab-btn {
+    flex: 1; padding: 6px 14px; background: none; border: none; border-radius: 2px;
+    color: var(--muted); font-family: var(--mono); font-size: 11px;
+    letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; transition: all 0.15s;
+  }
+  .main-tab-btn.active { background: var(--border-active); color: var(--accent); }
+
+  /* job card */
+  .job-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; animation: slide-in 0.2s ease;
+  }
+  @keyframes slide-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .job-header {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    border-bottom: 1px solid var(--border); font-size: 11px;
+  }
+  .job-header .badge {
+    font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 2px; border: 1px solid; font-weight: 500;
+  }
+  .badge-pending { color: #f5a623; border-color: #f5a623; background: rgba(245,166,35,0.08); }
+  .badge-done { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+  .badge-error { color: var(--error); border-color: var(--error); background: rgba(255,95,95,0.08); }
+
+  .job-header .job-prompt { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job-header .job-type { color: var(--muted); margin-left: auto; font-size: 10px; }
+  .job-header .job-id { color: var(--border-active); font-size: 10px; font-family: var(--mono); cursor: pointer; }
+  .job-header .job-id:hover { color: var(--text); }
+
+  .job-body { padding: 14px; }
+
+  .progress-wrap { display: flex; align-items: center; gap: 10px; }
+  .progress-bar { flex: 1; height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 1px; animation: progress-pulse 1.5s ease-in-out infinite; }
+  @keyframes progress-pulse { 0%,100% { opacity: 0.5; } 50% { opacity: 1; } }
+  .progress-time { font-size: 10px; color: var(--muted); flex-shrink: 0; }
+
+  video { width: 100%; border-radius: var(--radius); display: block; background: #000; }
+  .error-msg { font-size: 11px; color: var(--error); }
+
+  /* ---- gallery ---- */
+  #gallery-panel { display: none; flex-direction: column; gap: 16px; }
+  .gallery-toolbar {
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  .gallery-toolbar .btn-refresh {
+    padding: 6px 12px; background: none; border: 1px solid var(--border-active);
+    border-radius: var(--radius); color: var(--muted); font-family: var(--mono);
+    font-size: 11px; cursor: pointer; transition: color 0.15s, border-color 0.15s;
+  }
+  .gallery-toolbar .btn-refresh:hover { color: var(--accent); border-color: var(--accent); }
+  .gallery-toolbar .gallery-count { font-size: 11px; color: var(--muted); }
+
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .gallery-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .gallery-item:hover { border-color: var(--border-active); }
+  .gallery-item video { width: 100%; display: block; background: #000; max-height: 180px; object-fit: cover; }
+  .gallery-item .gallery-meta {
+    padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .gallery-item .gallery-name {
+    font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+  }
+  .gallery-item .gallery-dl {
+    font-size: 10px; color: var(--muted); text-decoration: none; flex-shrink: 0;
+    padding: 2px 6px; border: 1px solid var(--border); border-radius: 2px; transition: color 0.15s, border-color 0.15s;
+  }
+  .gallery-item .gallery-dl:hover { color: var(--accent); border-color: var(--accent); }
+
+  .gallery-empty {
+    grid-column: 1 / -1; padding: 40px; text-align: center;
+    font-size: 12px; color: var(--muted); opacity: 0.5;
+  }
+
+  /* ---- lightbox ---- */
+  .gallery-item { cursor: pointer; }
+  .gallery-item .thumb-wrap { position: relative; overflow: hidden; background: #000; }
+  .gallery-item .thumb-wrap::after {
+    content: '⛶';
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; color: var(--accent);
+    background: rgba(0,0,0,0.45);
+    opacity: 0; transition: opacity 0.15s;
+    pointer-events: none;
+  }
+  .gallery-item:hover .thumb-wrap::after { opacity: 1; }
+
+  #lightbox {
+    display: none;
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0,0,0,0.92);
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 14px;
+    padding: 24px;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox video {
+    max-width: min(90vw, 1200px);
+    max-height: 80vh;
+    width: auto; height: auto;
+    border-radius: var(--radius);
+    background: #000;
+    box-shadow: 0 0 60px rgba(0,0,0,0.8);
+  }
+  #lightbox-meta {
+    display: flex; align-items: center; gap: 14px;
+    font-size: 11px; color: var(--muted);
+  }
+  #lightbox-name { color: var(--text); }
+  #lightbox-dl {
+    color: var(--muted); text-decoration: none;
+    padding: 4px 10px; border: 1px solid var(--border-active);
+    border-radius: var(--radius); transition: color 0.15s, border-color 0.15s;
+  }
+  #lightbox-dl:hover { color: var(--accent); border-color: var(--accent); }
+  #lightbox-close {
+    position: fixed; top: 16px; right: 20px;
+    background: none; border: none; color: var(--muted);
+    font-size: 24px; cursor: pointer; line-height: 1;
+    transition: color 0.15s;
+  }
+  #lightbox-close:hover { color: var(--text); }
+
+  /* empty state */
+  .empty {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    color: var(--muted); gap: 8px; font-size: 12px; opacity: 0.5;
+  }
+  .empty svg { width: 40px; height: 40px; opacity: 0.4; }
+
+  /* retake bar */
+  .retake-bar {
+    display: flex; gap: 8px; align-items: flex-end; padding: 10px 14px;
+    border-top: 1px solid var(--border); background: rgba(255,255,255,0.02); flex-wrap: wrap;
+  }
+  .retake-bar .field { margin: 0; flex: 1; min-width: 80px; }
+  .retake-bar .field label { margin-bottom: 4px; }
+  .btn-retake {
+    padding: 8px 14px; background: none; border: 1px solid var(--border-active);
+    border-radius: var(--radius); color: var(--text); font-family: var(--mono);
+    font-size: 11px; cursor: pointer; transition: border-color 0.15s, color 0.15s;
+    white-space: nowrap; align-self: flex-end;
+  }
+  .btn-retake:hover { border-color: var(--accent); color: var(--accent); }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Header -->
+  <header>
+    <span class="logo">LTX-2.3</span>
+    <span class="sep">/</span>
+    <span class="subtitle">Studio</span>
+    <div class="endpoint-pill">
+      <div class="dot" id="conn-dot"></div>
+      <input type="text" id="base-url" placeholder="https://your-modal-app.modal.run">
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="generate">Generate</button>
+      <button class="tab-btn" data-tab="retake">Retake</button>
+    </div>
+
+    <!-- Generate form -->
+    <form id="form-generate" autocomplete="off">
+      <div class="field">
+        <label>Prompt</label>
+        <textarea name="prompt" rows="4" placeholder="Describe the video you want to generate…"></textarea>
+      </div>
+
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="image-file" accept="image/*">
+        <img id="img-preview" class="preview" style="display:none">
+        <span id="drop-label">Drop image / click to browse<br><span style="font-size:10px;opacity:0.5">Optional — for image-to-video</span></span>
+      </div>
+
+      <div class="field">
+        <label>Image URL (alt)</label>
+        <input type="text" name="image_url" placeholder="https://…">
+      </div>
+
+      <hr class="divider">
+
+      <div class="row">
+        <div class="field"><label>Width</label><input type="number" name="width" value="1536" step="32"></div>
+        <div class="field"><label>Height</label><input type="number" name="height" value="1024" step="32"></div>
+      </div>
+      <div class="row3">
+        <div class="field"><label>Seconds</label><input type="number" name="seconds" value="5" min="1" max="30"></div>
+        <div class="field"><label>Steps</label><input type="number" name="num_inference_steps" value="40" min="1" max="100"></div>
+        <div class="field"><label>Seed</label><input type="number" name="seed" value="42"></div>
+      </div>
+      <div class="field"><label>Guidance Scale</label><input type="number" name="guidance_scale" value="4.0" step="0.1"></div>
+      <div class="field"><label>Image Strength</label><input type="number" name="image_strength" value="1.0" step="0.05" min="0" max="1"></div>
+
+      <div class="toggle-row">
+        <span>Detailer LoRA</span>
+        <label class="toggle"><input type="checkbox" name="use_detailer_lora"><span class="toggle-track"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Enhance Prompt</span>
+        <label class="toggle"><input type="checkbox" name="enhance_prompt"><span class="toggle-track"></span></label>
+      </div>
+
+      <button type="button" class="btn-run" id="btn-generate">▶ Generate</button>
+    </form>
+
+    <!-- Retake form -->
+    <form id="form-retake" autocomplete="off" style="display:none">
+      <div class="field">
+        <label>Source MP4 filename</label>
+        <input type="text" name="video_mp4_name" placeholder="1234567_polar_bear.mp4">
+      </div>
+      <div class="field">
+        <label>Prompt (for region)</label>
+        <textarea name="prompt" rows="3" placeholder="Describe what should happen in the retake region…"></textarea>
+      </div>
+      <div class="row">
+        <div class="field"><label>Start (s)</label><input type="number" name="start_time" value="2.0" step="0.1" min="0"></div>
+        <div class="field"><label>End (s)</label><input type="number" name="end_time" value="4.0" step="0.1" min="0"></div>
+      </div>
+      <div class="field"><label>Seed</label><input type="number" name="seed" value="42"></div>
+      <div class="toggle-row">
+        <span>Distilled</span>
+        <label class="toggle"><input type="checkbox" name="distilled" checked><span class="toggle-track"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Regenerate Audio</span>
+        <label class="toggle"><input type="checkbox" name="regenerate_audio" checked><span class="toggle-track"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Enhance Prompt</span>
+        <label class="toggle"><input type="checkbox" name="enhance_prompt"><span class="toggle-track"></span></label>
+      </div>
+      <button type="button" class="btn-run" id="btn-retake">▶ Retake</button>
+    </form>
+  </aside>
+
+  <!-- Main panel -->
+  <main id="main-area">
+    <div class="main-tabs">
+      <button class="main-tab-btn active" data-panel="jobs">Jobs</button>
+      <button class="main-tab-btn" data-panel="gallery">Gallery</button>
+    </div>
+
+    <!-- Jobs -->
+    <div id="jobs-panel" style="display:flex; flex-direction:column; gap:16px;">
+      <div class="empty" id="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+          <rect x="2" y="2" width="20" height="20" rx="3"/>
+          <polygon points="10,8 16,12 10,16"/>
+        </svg>
+        <span>No jobs yet — submit a prompt to generate a video</span>
+      </div>
+    </div>
+
+    <!-- Gallery -->
+    <div id="gallery-panel">
+      <div class="gallery-toolbar">
+        <button class="btn-refresh" id="btn-refresh-gallery">↻ Refresh</button>
+        <span class="gallery-count" id="gallery-count"></span>
+      </div>
+      <div class="gallery-grid" id="gallery-grid">
+        <div class="gallery-empty">Loading outputs…</div>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<!-- Lightbox -->
+<div id="lightbox">
+  <button id="lightbox-close" onclick="closeLightbox()">✕</button>
+  <video id="lightbox-video" controls playsinline></video>
+  <div id="lightbox-meta">
+    <span id="lightbox-name"></span>
+    <a id="lightbox-dl" href="#" download>↓ Download</a>
+  </div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+
+const jobs = [];
+let imageFile = null;
+
+// ─── DOM helpers ─────────────────────────────────────────────────────────────
+
+const $ = id => document.getElementById(id);
+const baseUrl = () => $('base-url').value.trim().replace(/\/$/, '');
+
+// ─── Init: load config async without top-level await ─────────────────────────
+
+(async () => {
+  try {
+    const res = await fetch('/config');
+    if (res.ok) {
+      const cfg = await res.json();
+      if (cfg.baseUrl) $('base-url').value = cfg.baseUrl;
+      checkConnectivity();
+    }
+  } catch (_) { /* serve.py may not expose /config — that's fine */ }
+})();
+
+// ─── Connectivity dot ─────────────────────────────────────────────────────────
+
+$('base-url').addEventListener('input', debounce(checkConnectivity, 600));
+
+async function checkConnectivity() {
+  const dot = $('conn-dot');
+  const url = baseUrl();
+  if (!url) { dot.className = 'dot'; return; }
+  try {
+    const r = await fetch(url + '/health', { method: 'GET', signal: AbortSignal.timeout(4000) });
+    dot.className = (r.status < 500) ? 'dot ok' : 'dot err';
+  } catch {
+    dot.className = 'dot err';
+  }
+}
+
+// ─── Sidebar tabs ─────────────────────────────────────────────────────────────
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    $('form-generate').style.display = tab === 'generate' ? '' : 'none';
+    $('form-retake').style.display   = tab === 'retake'   ? '' : 'none';
+  });
+});
+
+// ─── Main panel tabs ──────────────────────────────────────────────────────────
+
+document.querySelectorAll('.main-tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.main-tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const panel = btn.dataset.panel;
+    $('jobs-panel').style.display    = panel === 'jobs'    ? 'flex' : 'none';
+    $('gallery-panel').style.display = panel === 'gallery' ? 'flex' : 'none';
+    if (panel === 'gallery') loadGallery();
+  });
+});
+
+// ─── Image upload ─────────────────────────────────────────────────────────────
+
+const dropZone   = $('drop-zone');
+const imgPreview = $('img-preview');
+const dropLabel  = $('drop-label');
+
+$('image-file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  imageFile = f;
+  imgPreview.src = URL.createObjectURL(f);
+  imgPreview.style.display = 'block';
+  dropLabel.style.display  = 'none';
+});
+
+['dragover', 'dragleave', 'drop'].forEach(evt => {
+  dropZone.addEventListener(evt, e => {
+    e.preventDefault();
+    if (evt === 'dragover') dropZone.classList.add('drag');
+    else dropZone.classList.remove('drag');
+    if (evt === 'drop' && e.dataTransfer.files[0]) {
+      imageFile = e.dataTransfer.files[0];
+      imgPreview.src = URL.createObjectURL(imageFile);
+      imgPreview.style.display = 'block';
+      dropLabel.style.display  = 'none';
+    }
+  });
+});
+
+// ─── Generate button (type="button" — no form submit) ────────────────────────
+
+$('btn-generate').addEventListener('click', async () => {
+  const form = $('form-generate');
+  const fd = new FormData(form);
+
+  const imageUrl = fd.get('image_url');
+  if (imageFile && !imageUrl) fd.append('image_path', imageFile, imageFile.name);
+  if (!imageUrl) fd.delete('image_url');
+
+  // Booleans
+  fd.set('use_detailer_lora', fd.has('use_detailer_lora') ? 'true' : 'false');
+  fd.set('enhance_prompt',    fd.has('enhance_prompt')    ? 'true' : 'false');
+
+  const prompt = fd.get('prompt') || '(no prompt)';
+  await submitJob('/generate', fd, 'generate', prompt);
+});
+
+// ─── Retake button ────────────────────────────────────────────────────────────
+
+$('btn-retake').addEventListener('click', async () => {
+  const form = $('form-retake');
+  const fd = new FormData(form);
+
+  ['distilled', 'regenerate_audio', 'enhance_prompt'].forEach(key => {
+    fd.set(key, fd.has(key) ? 'true' : 'false');
+  });
+
+  const prompt = fd.get('prompt') || '(retake)';
+  await submitJob('/retake', fd, 'retake', prompt);
+});
+
+// ─── Core submit ──────────────────────────────────────────────────────────────
+
+async function submitJob(endpoint, formData, type, prompt) {
+  const url = baseUrl();
+  if (!url) { alert('Set the API base URL first.'); return; }
+
+  const btn = type === 'generate' ? $('btn-generate') : $('btn-retake');
+  btn.disabled    = true;
+  btn.textContent = '⏳ Submitting…';
+
+  let jobId;
+  try {
+    const res = await fetch(url + endpoint, { method: 'POST', body: formData });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(`${res.status}: ${txt}`);
+    }
+    const data = await res.json();
+    jobId = data.job_id;
+  } catch (err) {
+    alert('Submit failed: ' + err.message);
+    btn.disabled    = false;
+    btn.textContent = type === 'generate' ? '▶ Generate' : '▶ Retake';
+    return;
+  }
+
+  btn.disabled    = false;
+  btn.textContent = type === 'generate' ? '▶ Generate' : '▶ Retake';
+
+  addJobCard({ id: jobId, type, prompt });
+  pollJob(jobId);
+}
+
+// ─── Job cards ────────────────────────────────────────────────────────────────
+
+function addJobCard({ id, type, prompt }) {
+  $('empty-state').style.display = 'none';
+
+  const job = { id, type, prompt, status: 'pending', startedAt: Date.now(), intervalId: null };
+  jobs.unshift(job);
+
+  const card = document.createElement('div');
+  card.className = 'job-card';
+  card.id = 'job-' + id;
+  card.innerHTML = `
+    <div class="job-header">
+      <span class="badge badge-pending">Pending</span>
+      <span class="job-prompt">${escHtml(prompt)}</span>
+      <span class="job-type">${type}</span>
+      <span class="job-id" title="Click to copy" onclick="copyId('${id}')">${id.slice(0,12)}…</span>
+    </div>
+    <div class="job-body">
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:100%"></div></div>
+        <span class="progress-time" id="timer-${id}">0s</span>
+      </div>
+    </div>
+  `;
+  $('jobs-panel').insertBefore(card, $('jobs-panel').firstChild);
+
+  job.intervalId = setInterval(() => {
+    const el = $('timer-' + id);
+    if (el) el.textContent = Math.round((Date.now() - job.startedAt) / 1000) + 's';
+  }, 1000);
+}
+
+function setJobDone(id) {
+  const job = jobs.find(j => j.id === id);
+  if (!job) return;
+  clearInterval(job.intervalId);
+  job.status = 'done';
+
+  const card = $('job-' + id);
+  if (!card) return;
+
+  const elapsed = Math.round((Date.now() - job.startedAt) / 1000);
+  card.querySelector('.job-header').innerHTML = `
+    <span class="badge badge-done">Done</span>
+    <span class="job-prompt">${escHtml(job.prompt)}</span>
+    <span class="job-type">${job.type}</span>
+    <span class="job-id" title="Click to copy" onclick="copyId('${id}')">${id.slice(0,12)}… · ${elapsed}s</span>
+  `;
+
+  const videoUrl = baseUrl() + '/generate/' + id;
+  card.querySelector('.job-body').innerHTML = `<video controls playsinline src="${videoUrl}"></video>`;
+
+  if (job.type === 'generate') {
+    const retakeBar = document.createElement('div');
+    retakeBar.className = 'retake-bar';
+    retakeBar.innerHTML = `
+      <div class="field"><label>Start (s)</label><input type="number" class="rt-start" value="1.0" step="0.1" min="0" style="width:70px"></div>
+      <div class="field"><label>End (s)</label><input type="number" class="rt-end" value="3.0" step="0.1" min="0" style="width:70px"></div>
+      <div class="field" style="flex:3"><label>Retake Prompt</label><input type="text" class="rt-prompt" placeholder="Describe the new region…"></div>
+      <button class="btn-retake" data-mp4="${id}" onclick="quickRetake('${id}', this)">⟳ Retake</button>
+    `;
+    card.appendChild(retakeBar);
+  }
+}
+
+function setJobError(id, msg) {
+  const job = jobs.find(j => j.id === id);
+  if (job) { clearInterval(job.intervalId); job.status = 'error'; }
+  const card = $('job-' + id);
+  if (!card) return;
+  card.querySelector('.badge').className   = 'badge badge-error';
+  card.querySelector('.badge').textContent = 'Error';
+  card.querySelector('.job-body').innerHTML = `<span class="error-msg">${escHtml(msg)}</span>`;
+}
+
+// ─── Quick retake from card ───────────────────────────────────────────────────
+
+async function quickRetake(mp4Name, btn) {
+  const bar   = btn.closest('.retake-bar');
+  const start  = parseFloat(bar.querySelector('.rt-start').value);
+  const end    = parseFloat(bar.querySelector('.rt-end').value);
+  const prompt = bar.querySelector('.rt-prompt').value.trim() || 'same scene';
+
+  if (start >= end) { alert('Start must be less than end.'); return; }
+
+  const fd = new FormData();
+  fd.append('video_mp4_name', mp4Name);
+  fd.append('prompt',          prompt);
+  fd.append('start_time',      start);
+  fd.append('end_time',        end);
+  fd.append('seed',            '42');
+  fd.append('distilled',       'true');
+  fd.append('regenerate_audio','true');
+  fd.append('enhance_prompt',  'false');
+
+  btn.disabled    = true;
+  btn.textContent = '⏳';
+  await submitJob('/retake', fd, 'retake', prompt);
+  btn.disabled    = false;
+  btn.textContent = '⟳ Retake';
+}
+
+// ─── Polling ──────────────────────────────────────────────────────────────────
+
+function pollJob(id) {
+  let tries = 0;
+  const maxTries = 360; // ~30 min at 5s intervals
+
+  const timer = setInterval(async () => {
+    tries++;
+    if (tries > maxTries) { clearInterval(timer); setJobError(id, 'Timed out waiting for result'); return; }
+
+    const url = baseUrl() + '/generate/' + id;
+    try {
+      const res = await fetch(url, { method: 'HEAD' });
+      if (res.status === 200) {
+        clearInterval(timer);
+        setJobDone(id);
+      } else if (res.status !== 202) {
+        clearInterval(timer);
+        setJobError(id, `Unexpected status ${res.status}`);
+      }
+    } catch (err) {
+      console.warn('poll error', err);
+    }
+  }, 5000);
+}
+
+// ─── Gallery ─────────────────────────────────────────────────────────────────
+
+$('btn-refresh-gallery').addEventListener('click', loadGallery);
+
+async function loadGallery() {
+  const grid = $('gallery-grid');
+  const count = $('gallery-count');
+  grid.innerHTML = '<div class="gallery-empty">Loading…</div>';
+  count.textContent = '';
+
+  try {
+    // serve.py should expose GET /outputs returning { files: ["filename.mp4", ...] }
+    // Falls back to scanning <base-url>/outputs if serve.py provides a listing
+    const res = await fetch('/outputs');
+    if (!res.ok) throw new Error('No /outputs endpoint');
+    const data = await res.json();
+    const files = (data.files || []).filter(f => f.endsWith('.mp4'));
+
+    if (files.length === 0) {
+      grid.innerHTML = '<div class="gallery-empty">No videos in outputs/ yet.</div>';
+      count.textContent = '0 videos';
+      return;
+    }
+
+    count.textContent = `${files.length} video${files.length !== 1 ? 's' : ''}`;
+    grid.innerHTML = '';
+
+    files.slice().reverse().forEach(name => {
+      const item = document.createElement('div');
+      item.className = 'gallery-item';
+      const src = `/outputs/${encodeURIComponent(name)}`;
+      item.innerHTML = `
+        <div class="thumb-wrap">
+          <video src="${src}" muted playsinline loop style="width:100%;max-height:180px;object-fit:cover;display:block;"
+            onmouseenter="this.play()" onmouseleave="this.pause(); this.currentTime=0;"></video>
+        </div>
+        <div class="gallery-meta">
+          <span class="gallery-name" title="${escHtml(name)}">${escHtml(name)}</span>
+          <a class="gallery-dl" href="${src}" download="${escHtml(name)}" onclick="event.stopPropagation()">↓</a>
+        </div>
+      `;
+      item.addEventListener('click', (e) => {
+        if (e.target.closest('.gallery-dl')) return;
+        openLightbox(src, name);
+      });
+      grid.appendChild(item);
+    });
+  } catch (err) {
+    grid.innerHTML = `<div class="gallery-empty">Could not load gallery: ${escHtml(err.message)}<br><span style="opacity:0.5;font-size:10px">serve.py needs a GET /outputs route that returns { files: [...] }</span></div>`;
+    count.textContent = '';
+  }
+}
+
+// ─── Lightbox ─────────────────────────────────────────────────────────────────
+
+function openLightbox(src, name) {
+  const lb  = $('lightbox');
+  const vid = $('lightbox-video');
+  vid.src = src;
+  vid.play();
+  $('lightbox-name').textContent = name;
+  $('lightbox-dl').href     = src;
+  $('lightbox-dl').download = name;
+  lb.classList.add('open');
+  document.addEventListener('keydown', onLightboxKey);
+}
+
+function closeLightbox() {
+  const lb  = $('lightbox');
+  const vid = $('lightbox-video');
+  lb.classList.remove('open');
+  vid.pause();
+  vid.src = '';
+  document.removeEventListener('keydown', onLightboxKey);
+}
+
+function onLightboxKey(e) {
+  if (e.key === 'Escape') closeLightbox();
+}
+
+$('lightbox').addEventListener('click', e => {
+  if (e.target === $('lightbox')) closeLightbox();
+});
+
+// ─── Utilities ────────────────────────────────────────────────────────────────
+
+function copyId(id) {
+  navigator.clipboard.writeText(id).then(() => {
+    const el = document.querySelector(`#job-${id} .job-id`);
+    if (el) { const orig = el.textContent; el.textContent = 'copied!'; setTimeout(() => el.textContent = orig, 800); }
+  });
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function debounce(fn, ms) {
+  let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+</script>
+</body>
+</html>
